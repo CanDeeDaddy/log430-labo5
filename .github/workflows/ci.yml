@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Creer le fichier .env
+        run: |
+          cat > .env <<'EOF'
+          DB_HOST=mysql
+          DB_PORT=3306
+          DB_USER=labo05
+          DB_PASSWORD=labo05
+          DB_NAME=labo05_db
+          REDIS_HOST=redis
+          REDIS_PORT=6379
+          REDIS_DB=0
+          KAFKA_HOST="labo7-seulement!"
+          EOF
+
+      - name: Creer le reseau Docker
+        run: docker network create labo05-network || true
+
+      - name: Construire l'image store_manager
+        run: docker-compose build store_manager
+
+      - name: Demarrer MySQL et Redis
+        run: docker-compose up -d mysql redis
+
+      - name: Attendre que les services soient prets
+        run: |
+          for i in $(seq 1 30); do
+            if docker-compose exec -T mysql mysqladmin ping -h 127.0.0.1 -u root -proot --silent \
+               && docker-compose exec -T redis redis-cli ping | grep -q PONG; then
+              echo "Services prets"; exit 0
+            fi
+            echo "Attente des services... ($i)"; sleep 2
+          done
+          echo "Les services n'ont pas demarre a temps"; exit 1
+
+      - name: Lancer les tests
+        run: docker-compose run --rm store_manager python -m pytest tests/ -v
+
+      - name: Nettoyer
+        if: always()
+        run: docker-compose down -v

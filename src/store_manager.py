@@ -4,6 +4,7 @@ SPDX - License - Identifier: LGPL - 3.0 - or -later
 Auteurs : Gabriel C. Ullmann, Fabio Petrillo, 2025
 """
 import threading
+import time
 from graphene import Schema
 from stocks.schemas.query import Query
 from flask import Flask, request, jsonify
@@ -16,9 +17,9 @@ from prometheus_client import Counter, generate_latest, CONTENT_TYPE_LATEST
 app = Flask(__name__)
 
 # Auto-populate Redis 5s after API startup (to give enough time for the DB to start up as well)
-thread = threading.Timer(10.0, populate_redis_on_startup)
-thread.daemon = True
-thread.start()
+#thread = threading.Timer(10.0, populate_redis_on_startup)
+#thread.daemon = True
+#thread.start()
 
 counter_orders = Counter('orders', 'Calls to orders')
 counter_highest_spenders = Counter('highest_spenders', 'Calls to highest spenders report')
@@ -28,6 +29,12 @@ counter_best_sellers = Counter('best_sellers', 'Calls to best sellers report')
 def health():
     """Return OK if app is up and running"""
     return jsonify({'status':'ok'})
+
+@app.get('/test/slow/<int:delay_seconds>')
+def test_slow_endpoint(delay_seconds):
+    """Endpoint pour tester les timeouts"""
+    time.sleep(delay_seconds)  # Simule une opération lente
+    return {"message": f"Response after {delay_seconds} seconds"}, 200
 
 # Write routes (Commands)
 @app.post('/orders')
@@ -130,4 +137,9 @@ def metrics():
 
 # Start Flask app
 if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000)
+    # Auto-populate Redis 10s after API startup (to give enough time for the DB to start up as well)
+    thread = threading.Timer(10.0, populate_redis_on_startup)
+    thread.daemon = True
+    thread.start()
     app.run(host='0.0.0.0', port=5000)
