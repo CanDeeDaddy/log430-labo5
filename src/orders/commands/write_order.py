@@ -112,15 +112,18 @@ def request_payment_link(order_id, total_amount, user_id):
         "total_amount": float(total_amount)
     }
 
-    response_from_payment_service = requests.post(
-        'http://api-gateway:8080/payments-api/payments',
-        json=payment_transaction,
-        headers={'Content-Type': 'application/json'}
-    )
-
-    if response_from_payment_service.ok:
-        payment_id = response_from_payment_service.json().get("payment_id")
-        print(f"ID paiement: {payment_id}")
+    try:
+        response_from_payment_service = requests.post(
+            'http://api-gateway:8080/payments-api/payments',
+            json=payment_transaction,
+            headers={'Content-Type': 'application/json'},
+            timeout=5
+        )
+        if response_from_payment_service.ok:
+            payment_id = response_from_payment_service.json().get("payment_id")
+            print(f"ID paiement: {payment_id}")
+    except requests.exceptions.RequestException as e:
+        logger.debug(f"Service de paiement injoignable: {e}")
 
     return f"http://api-gateway:8080/payments-api/payments/process/{payment_id}"
 
